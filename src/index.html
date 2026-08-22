@@ -1,0 +1,2120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>ZAGO TELA</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --dc-bg:       #1e1f22;   /* server list bg */
+  --dc-sidebar:  #2b2d31;   /* channel list */
+  --dc-main:     #313338;   /* main area */
+  --dc-topbar:   #313338;
+  --dc-input:    #383a40;
+  --dc-hover:    #35373c;
+  --dc-active:   #404249;
+  --dc-border:   rgba(255,255,255,.06);
+  --dc-text:     #dbdee1;
+  --dc-muted:    #80848e;
+  --dc-muted2:   #949ba4;
+  --dc-red:      #f23f43;
+  --dc-red2:     #da373c;
+  --dc-green:    #23a559;
+  --dc-blurple:  #5865f2;
+  --dc-yellow:   #f0b132;
+  --dc-ch:       #80848e;   /* channel icon */
+  --dc-header:   #2b2d31;
+}
+html,body{height:100%;overflow:hidden;background:var(--dc-bg);
+  color:var(--dc-text);font-family:'gg sans','Noto Sans',Whitney,'Helvetica Neue',Helvetica,Arial,sans-serif;
+  font-size:14px;user-select:none}
+button{cursor:pointer;font-family:inherit;border:none;background:none;color:inherit}
+input{font-family:inherit}
+.hidden{display:none!important}
+::-webkit-scrollbar{width:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(0,0,0,.3);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.5)}
+
+/* ═══════════════════════════
+   APP SHELL
+═══════════════════════════ */
+#app{display:flex;height:100vh;overflow:hidden}
+
+/* ── Server list (far left icons) ── */
+.server-list{
+  width:72px;flex-shrink:0;
+  background:var(--dc-bg);
+  display:flex;flex-direction:column;align-items:center;
+  padding:12px 0;gap:8px;overflow-y:auto;
+  scrollbar-width:none;
+}
+.server-list::-webkit-scrollbar{display:none}
+.srv-icon{
+  width:48px;height:48px;border-radius:50%;
+  background:var(--dc-sidebar);
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;font-weight:700;cursor:pointer;
+  transition:border-radius .15s,background .15s;
+  position:relative;flex-shrink:0;
+  color:var(--dc-text);
+}
+.srv-icon:hover{border-radius:30%;background:var(--dc-red)}
+.srv-icon.active{border-radius:30%;background:var(--dc-red)}
+.srv-icon.active::before{
+  content:'';position:absolute;left:-16px;top:50%;transform:translateY(-50%);
+  width:8px;height:36px;background:white;border-radius:0 4px 4px 0;
+}
+.srv-separator{width:32px;height:2px;background:rgba(255,255,255,.1);border-radius:1px;margin:4px 0}
+
+/* ── Channel sidebar ── */
+.channel-sidebar{
+  width:240px;flex-shrink:0;
+  background:var(--dc-sidebar);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.sidebar-header{
+  height:48px;padding:0 16px;
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid rgba(0,0,0,.2);
+  font-size:15px;font-weight:700;cursor:pointer;flex-shrink:0;
+}
+.sidebar-header:hover{background:rgba(255,255,255,.03)}
+.sidebar-header svg{width:16px;height:16px;color:var(--dc-muted)}
+.sidebar-scroll{flex:1;overflow-y:auto;padding-bottom:16px}
+
+.ch-category{
+  padding:16px 8px 4px;
+  display:flex;align-items:center;gap:4px;cursor:pointer;
+}
+.ch-category span{
+  font-size:11px;font-weight:700;color:var(--dc-muted2);text-transform:uppercase;
+  letter-spacing:.02em;flex:1;
+}
+.ch-category:hover span{color:var(--dc-text)}
+.ch-category svg{width:12px;height:12px;color:var(--dc-muted)}
+.ch-add{
+  width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  color:var(--dc-muted);transition:color .15s;flex-shrink:0;
+}
+.ch-add:hover{color:var(--dc-text)}
+.ch-add svg{width:14px;height:14px}
+
+.ch-item{
+  display:flex;align-items:center;gap:6px;
+  padding:6px 8px 6px 16px;margin:0 8px;
+  border-radius:4px;cursor:pointer;color:var(--dc-muted2);
+  transition:background .1s,color .1s;
+  font-size:15px;font-weight:500;
+}
+.ch-item:hover{background:var(--dc-hover);color:var(--dc-text)}
+.ch-item.active{background:var(--dc-active);color:var(--dc-text)}
+.ch-item .ch-icon{width:20px;height:20px;flex-shrink:0;color:var(--dc-ch)}
+.ch-item.active .ch-icon,.ch-item:hover .ch-icon{color:var(--dc-muted2)}
+.ch-item .ch-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-item .ch-plus{opacity:0;color:var(--dc-muted);transition:opacity .1s}
+.ch-item:hover .ch-plus{opacity:1}
+.ch-item .live-badge{
+  font-size:9px;font-weight:800;background:var(--dc-red);color:#fff;
+  padding:1px 5px;border-radius:3px;letter-spacing:.03em;
+}
+.ch-user{
+  display:flex;align-items:center;gap:6px;padding:2px 8px 2px 16px;
+  margin:0 8px;border-radius:4px;cursor:pointer;color:var(--dc-muted2);font-size:13px;
+  transition:background .1s;
+}
+.ch-user:hover{background:var(--dc-hover);color:var(--dc-text)}
+.ch-user-av{width:20px;height:20px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#fff}
+.ch-user-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch-user-icons{display:flex;gap:4px;color:var(--dc-muted)}
+.ch-user-icons svg{width:14px;height:14px}
+
+/* User panel (bottom of sidebar) */
+.user-panel{
+  height:52px;flex-shrink:0;padding:0 8px;
+  background:rgba(0,0,0,.15);
+  display:flex;align-items:center;gap:8px;
+}
+.up-av{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;
+  position:relative;cursor:pointer;
+}
+.up-av::after{
+  content:'';position:absolute;bottom:0;right:0;
+  width:10px;height:10px;border-radius:50%;background:var(--dc-green);
+  border:2px solid var(--dc-sidebar);
+}
+.up-info{flex:1;min-width:0}
+.up-name{font-size:13px;font-weight:600;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-status{font-size:11px;color:var(--dc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-btns{display:flex;gap:2px}
+.up-btn{
+  width:32px;height:32px;border-radius:4px;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--dc-muted2);transition:background .1s,color .1s;
+}
+.up-btn:hover{background:var(--dc-hover);color:var(--dc-text)}
+.up-btn svg{width:18px;height:18px}
+
+/* ── Main area ── */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--dc-main)}
+
+/* Topbar */
+.topbar{
+  height:48px;flex-shrink:0;
+  background:var(--dc-topbar);
+  border-bottom:1px solid rgba(0,0,0,.2);
+  display:flex;align-items:center;padding:0 16px;gap:12px;
+}
+.tb-hash{color:var(--dc-muted);display:flex;align-items:center}
+.tb-hash svg{width:22px;height:22px}
+.tb-channel-name{font-size:15px;font-weight:700}
+.tb-sep{width:1px;height:20px;background:rgba(255,255,255,.1)}
+.tb-status{
+  display:flex;align-items:center;gap:6px;
+  font-size:13px;color:var(--dc-muted2);
+}
+.tb-status svg{width:14px;height:14px}
+.tb-green{color:var(--dc-green)}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:4px}
+.tb-btn{
+  width:36px;height:36px;border-radius:4px;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--dc-muted2);transition:background .1s,color .1s;
+}
+.tb-btn:hover{background:var(--dc-hover);color:var(--dc-text)}
+.tb-btn svg{width:20px;height:20px}
+
+/* Call area */
+.call-area{
+  flex:1;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;
+}
+
+/* Video grid */
+.video-grid{
+  flex:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;
+  gap:4px;padding:4px;overflow:hidden;background:var(--dc-main);
+}
+.vcell{
+  position:relative;flex:1 1 45%;
+  min-width:280px;max-width:900px;
+  min-height:160px;height:calc(50vh - 60px);
+  max-height:520px;
+  border-radius:8px;overflow:hidden;
+  background:#2a2b2f;
+  display:flex;align-items:center;justify-content:center;
+}
+.vcell video{
+  width:100%;height:100%;object-fit:cover;
+  position:absolute;inset:0;display:none;
+}
+.vcell.has-video video{display:block}
+.vcell.screen-view video{object-fit:contain;background:#000}
+/* when only 1 cell, take full space */
+.video-grid.solo .vcell{flex:1 1 100%;max-width:100%;height:100%}
+
+.vcell-av-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.vcell-av{
+  width:72px;height:72px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:28px;font-weight:800;color:#fff;
+  box-shadow:0 4px 24px rgba(0,0,0,.5);
+}
+.vcell-name-badge{
+  position:absolute;bottom:8px;left:10px;
+  background:rgba(0,0,0,.7);color:#fff;
+  font-size:12px;font-weight:600;padding:3px 10px;border-radius:4px;
+  display:flex;align-items:center;gap:5px;
+}
+.vcell-name-badge svg{width:12px;height:12px;color:var(--dc-red)}
+.vcell-opts{
+  position:absolute;bottom:8px;right:8px;
+  display:flex;gap:4px;
+}
+.vcell-opt-btn{
+  width:28px;height:28px;border-radius:4px;
+  background:rgba(0,0,0,.6);color:var(--dc-muted2);
+  display:flex;align-items:center;justify-content:center;
+  transition:background .1s,color .1s;
+}
+.vcell-opt-btn:hover{background:rgba(0,0,0,.85);color:#fff}
+.vcell-opt-btn svg{width:14px;height:14px}
+.vcell-live{
+  position:absolute;top:8px;left:8px;
+  background:var(--dc-red);color:#fff;
+  font-size:10px;font-weight:800;letter-spacing:.06em;
+  padding:2px 7px;border-radius:4px;display:none;
+}
+.vcell.sharing .vcell-live{display:block}
+/* speaking ring */
+.vcell.speaking{outline:2px solid var(--dc-green);outline-offset:-2px}
+
+/* Bottom controls bar */
+.call-controls{
+  height:56px;flex-shrink:0;
+  background:var(--dc-topbar);
+  border-top:1px solid rgba(0,0,0,.2);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;
+}
+.cc-left{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--dc-muted2)}
+.cc-left svg{width:14px;height:14px;margin-right:4px}
+.cc-center{
+  position:absolute;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:6px;
+}
+.cc-right{display:flex;align-items:center;gap:4px;margin-left:auto}
+
+.cc-btn{
+  width:40px;height:40px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  color:var(--dc-text);background:transparent;
+  transition:background .1s,color .1s;position:relative;
+}
+.cc-btn:hover{background:var(--dc-hover)}
+.cc-btn svg{width:20px;height:20px;pointer-events:none}
+.cc-btn.active{background:rgba(88,101,242,.2);color:var(--dc-blurple)}
+.cc-btn.muted{background:rgba(242,63,67,.15);color:var(--dc-red)}
+.cc-btn.sharing{background:rgba(88,101,242,.2);color:var(--dc-blurple)}
+
+.cc-btn-leave{
+  width:40px;height:40px;border-radius:50%;
+  background:var(--dc-red);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .1s,transform .1s;
+}
+.cc-btn-leave:hover{background:var(--dc-red2);transform:scale(1.05)}
+.cc-btn-leave svg{width:20px;height:20px}
+
+.cc-btn-drop{
+  width:20px;height:40px;border-radius:0 50% 50% 0;
+  background:var(--dc-red);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  margin-left:1px;
+  transition:background .1s;
+}
+.cc-btn-drop:hover{background:var(--dc-red2)}
+.cc-btn-drop svg{width:12px;height:12px}
+.leave-group{display:flex}
+
+/* ── RIGHT panel (members) ── */
+.right-panel{
+  width:240px;flex-shrink:0;background:var(--dc-sidebar);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.rp-header{
+  height:48px;padding:0 16px;
+  display:flex;align-items:center;
+  border-bottom:1px solid rgba(0,0,0,.2);
+  font-size:12px;font-weight:700;color:var(--dc-muted2);
+  text-transform:uppercase;letter-spacing:.02em;flex-shrink:0;
+}
+.rp-scroll{flex:1;overflow-y:auto;padding:12px 8px}
+.rp-section-label{
+  font-size:11px;font-weight:700;color:var(--dc-muted2);
+  text-transform:uppercase;letter-spacing:.04em;
+  padding:4px 8px;margin-bottom:4px;
+}
+.member-item{
+  display:flex;align-items:center;gap:10px;
+  padding:6px 8px;border-radius:4px;cursor:pointer;
+  transition:background .1s;
+}
+.member-item:hover{background:var(--dc-hover)}
+.m-av{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:800;color:#fff;position:relative;
+}
+.m-av-status{
+  position:absolute;bottom:-1px;right:-1px;
+  width:12px;height:12px;border-radius:50%;
+  border:2px solid var(--dc-sidebar);
+}
+.m-name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-tag{font-size:11px;color:var(--dc-muted)}
+.m-badge{
+  font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;margin-left:auto;flex-shrink:0;
+}
+.badge-host{background:rgba(242,63,67,.2);color:var(--dc-red)}
+.badge-you{background:rgba(88,101,242,.2);color:var(--dc-blurple)}
+
+/* ── JOIN / LANDING screen ── */
+#screen-join{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.85);
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+/* GIF background layer */
+#join-bg-gif{
+  position:absolute;inset:0;z-index:0;
+  width:100%;height:100%;
+  object-fit:cover;
+  display:none;
+}
+#join-bg-gif.active{display:block}
+/* dark overlay on top of gif */
+#join-bg-overlay{
+  position:absolute;inset:0;z-index:1;
+  background:rgba(0,0,0,.55);
+  display:none;
+}
+#join-bg-gif.active ~ #join-bg-overlay{display:block}
+/* button to pick gif */
+#btn-change-bg{
+  position:absolute;bottom:18px;right:18px;z-index:10;
+  background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.15);
+  color:rgba(255,255,255,.7);border-radius:6px;
+  padding:7px 13px;font-size:12px;font-weight:600;
+  display:flex;align-items:center;gap:7px;
+  backdrop-filter:blur(6px);
+  transition:background .15s,color .15s;cursor:pointer;
+}
+#btn-change-bg:hover{background:rgba(255,255,255,.15);color:#fff}
+#btn-change-bg svg{width:14px;height:14px}
+/* remove bg button */
+#btn-remove-bg{
+  position:absolute;bottom:18px;right:152px;z-index:10;
+  background:rgba(242,63,67,.5);border:1px solid rgba(242,63,67,.4);
+  color:#fff;border-radius:6px;
+  padding:7px 13px;font-size:12px;font-weight:600;
+  display:none;align-items:center;gap:7px;
+  backdrop-filter:blur(6px);
+  transition:background .15s;cursor:pointer;
+}
+#btn-remove-bg.visible{display:flex}
+#btn-remove-bg:hover{background:rgba(242,63,67,.8)}
+#btn-remove-bg svg{width:14px;height:14px}
+/* logout button on join screen */
+#btn-join-logout{
+  position:absolute;top:16px;right:16px;z-index:10;
+  background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.12);
+  color:rgba(255,255,255,.65);border-radius:6px;
+  padding:7px 13px;font-size:12px;font-weight:600;
+  display:flex;align-items:center;gap:7px;
+  backdrop-filter:blur(6px);
+  transition:background .15s,color .15s,border-color .15s;cursor:pointer;
+}
+#btn-join-logout:hover{
+  background:rgba(242,63,67,.45);border-color:rgba(242,63,67,.5);color:#fff;
+}
+#btn-join-logout svg{width:14px;height:14px}
+/* modal sits above overlay */
+.join-modal{position:relative;z-index:2}
+.join-modal{
+  background:var(--dc-sidebar);
+  border-radius:8px;width:440px;
+  box-shadow:0 8px 32px rgba(0,0,0,.8);
+  overflow:hidden;
+}
+.jm-header{
+  padding:20px 24px 0;
+  background:linear-gradient(135deg,rgba(242,63,67,.15),transparent);
+}
+.jm-header h2{font-size:20px;font-weight:800;margin-bottom:4px}
+.jm-header p{font-size:13px;color:var(--dc-muted2);margin-bottom:16px;line-height:1.5}
+.jm-body{padding:0 24px 24px;display:flex;flex-direction:column;gap:14px}
+.jm-field{display:flex;flex-direction:column;gap:6px}
+.jm-field label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--dc-muted2)}
+.jm-input{
+  background:var(--dc-input);border:1px solid rgba(0,0,0,.3);border-radius:4px;
+  color:var(--dc-text);font-size:16px;padding:10px 12px;outline:none;
+  transition:border-color .15s;
+}
+.jm-input:focus{border-color:var(--dc-blurple)}
+.jm-input::placeholder{color:var(--dc-muted)}
+.jm-toggle-row{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--dc-input);border-radius:4px;padding:10px 12px;
+  cursor:pointer;
+}
+.jm-toggle-left{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500}
+.jm-toggle-left svg{width:16px;height:16px;color:var(--dc-muted2)}
+.jm-sw{
+  width:40px;height:24px;border-radius:12px;background:#4f545c;
+  position:relative;transition:background .2s;flex-shrink:0;
+}
+.jm-sw::after{
+  content:'';position:absolute;left:2px;top:2px;
+  width:20px;height:20px;border-radius:50%;background:#fff;
+  transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.4);
+}
+.jm-sw.on{background:var(--dc-blurple)}
+.jm-sw.on::after{left:18px}
+.jm-pass{
+  max-height:0;overflow:hidden;opacity:0;
+  transition:max-height .25s,opacity .25s;
+}
+.jm-pass.open{max-height:70px;opacity:1}
+.jm-btns{display:flex;gap:8px;margin-top:4px}
+.btn-dc-primary{
+  flex:1;background:var(--dc-blurple);color:#fff;
+  border-radius:4px;padding:11px;font-size:14px;font-weight:600;
+  transition:background .1s,filter .1s;
+}
+.btn-dc-primary:hover{background:#4752c4;filter:brightness(1.05)}
+.btn-dc-ghost{
+  background:transparent;color:var(--dc-muted2);
+  border-radius:4px;padding:11px 16px;font-size:14px;font-weight:600;
+  transition:background .1s,color .1s;border:1px solid rgba(255,255,255,.1);
+}
+.btn-dc-ghost:hover{background:var(--dc-hover);color:var(--dc-text)}
+.btn-dc-danger{
+  flex:1;background:var(--dc-red);color:#fff;
+  border-radius:4px;padding:11px;font-size:14px;font-weight:600;
+  transition:background .1s;
+}
+.btn-dc-danger:hover{background:var(--dc-red2)}
+.jm-divider{text-align:center;font-size:12px;color:var(--dc-muted);
+  display:flex;align-items:center;gap:8px}
+.jm-divider::before,.jm-divider::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.07)}
+.jm-enter-row{display:flex;gap:8px}
+.jm-enter-row .jm-input{flex:1;font-size:14px;padding:9px 12px}
+.jm-status{font-size:12px;color:var(--dc-muted);min-height:16px;text-align:center}
+.jm-status.err{color:var(--dc-red)}
+
+/* ── MODALS ── */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.85);
+  display:flex;align-items:center;justify-content:center;z-index:500;
+}
+.dc-modal{
+  background:#2b2d31;border-radius:8px;
+  width:440px;padding:24px;
+  box-shadow:0 8px 32px rgba(0,0,0,.8);
+  animation:pop .15s ease;
+}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.dc-modal h3{font-size:18px;font-weight:800;margin-bottom:6px}
+.dc-modal>p{font-size:13px;color:var(--dc-muted2);margin-bottom:16px;line-height:1.5}
+.dc-modal .jm-input{margin-bottom:4px}
+.dc-modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.btn-modal-cancel{background:transparent;color:var(--dc-muted2);border-radius:4px;
+  padding:9px 16px;font-size:14px;font-weight:600;transition:color .1s}
+.btn-modal-cancel:hover{color:var(--dc-text)}
+.btn-modal-ok{background:var(--dc-blurple);color:#fff;border-radius:4px;
+  padding:9px 22px;font-size:14px;font-weight:600;transition:background .1s}
+.btn-modal-ok:hover{background:#4752c4}
+.btn-modal-ok.danger{background:var(--dc-red)}
+.btn-modal-ok.danger:hover{background:var(--dc-red2)}
+
+/* Rooms list */
+.rooms-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.rooms-count-lbl{font-size:12px;color:var(--dc-muted2);font-weight:600}
+.btn-refresh{background:var(--dc-input);color:var(--dc-muted2);border-radius:4px;
+  padding:5px 12px;font-size:12px;font-weight:600;display:flex;align-items:center;gap:5px;
+  transition:background .1s,color .1s}
+.btn-refresh:hover{background:var(--dc-hover);color:var(--dc-text)}
+.btn-refresh svg{width:13px;height:13px}
+.rooms-scroll{display:flex;flex-direction:column;gap:4px;max-height:280px;overflow-y:auto}
+.room-row{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;background:var(--dc-input);border-radius:4px;cursor:pointer;
+  transition:background .1s;
+}
+.room-row:hover{background:var(--dc-hover)}
+.rr-dot{width:8px;height:8px;border-radius:50%;background:var(--dc-green);flex-shrink:0;
+  box-shadow:0 0 6px var(--dc-green)}
+.rr-info{flex:1;min-width:0}
+.rr-name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr-meta{font-size:11px;color:var(--dc-muted)}
+.rr-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;flex-shrink:0}
+.rr-pub{background:rgba(35,165,89,.2);color:var(--dc-green)}
+.rr-priv{background:rgba(240,177,50,.15);color:var(--dc-yellow)}
+.rr-arrow{color:var(--dc-muted)}
+.rr-arrow svg{width:14px;height:14px}
+.no-rooms-msg{text-align:center;color:var(--dc-muted);font-size:13px;padding:24px 0}
+
+/* Toast */
+#toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(6px);
+  background:#111214;color:var(--dc-text);border:1px solid rgba(255,255,255,.1);
+  border-radius:8px;padding:10px 20px;font-size:13px;font-weight:500;
+  z-index:999;pointer-events:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.6);
+  opacity:0;transition:opacity .2s,transform .2s;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.ok::before{content:'✓  '}
+#toast.err::before{content:'✕  ';color:var(--dc-red)}
+#toast.info::before{content:'ℹ  ';color:var(--dc-blurple)}
+
+/* Status overlay */
+#status-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.8);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;z-index:600;backdrop-filter:blur(6px);
+}
+.spin{width:40px;height:40px;border:3px solid rgba(255,255,255,.1);
+  border-top-color:var(--dc-blurple);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#status-overlay p{font-size:15px;font-weight:600}
+#status-overlay small{color:var(--dc-muted);font-size:12px}
+
+/* ═══════════════════════════
+   AUTH SCREEN
+═══════════════════════════ */
+#screen-auth{
+  position:fixed;inset:0;z-index:300;
+  background:#000;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+#auth-bg-img{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:cover;opacity:.18;pointer-events:none;
+}
+#auth-bg-overlay{
+  position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(88,101,242,.15),rgba(242,63,67,.12));
+  pointer-events:none;
+}
+.auth-card{
+  position:relative;z-index:2;
+  background:rgba(30,31,34,.97);
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:12px;
+  width:440px;
+  box-shadow:0 24px 64px rgba(0,0,0,.8);
+  overflow:hidden;
+  animation:authPop .25s ease;
+}
+@keyframes authPop{from{opacity:0;transform:scale(.97) translateY(10px)}to{opacity:1;transform:none}}
+
+.auth-tabs{
+  display:flex;border-bottom:1px solid rgba(255,255,255,.06);
+}
+.auth-tab{
+  flex:1;padding:16px;text-align:center;
+  font-size:14px;font-weight:700;cursor:pointer;
+  color:var(--dc-muted2);border-bottom:2px solid transparent;
+  transition:color .15s,border-color .15s;
+}
+.auth-tab.on{color:var(--dc-text);border-bottom-color:var(--dc-blurple)}
+
+.auth-body{padding:28px 32px 32px;display:flex;flex-direction:column;gap:16px}
+.auth-logo{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  font-size:22px;font-weight:800;color:var(--dc-text);margin-bottom:4px;
+}
+.auth-logo svg{width:28px;height:28px;color:var(--dc-red)}
+.auth-title{font-size:18px;font-weight:800;text-align:center}
+.auth-sub{font-size:13px;color:var(--dc-muted2);text-align:center;line-height:1.5;margin-top:-8px}
+
+/* Avatar picker */
+.av-picker-wrap{
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+.av-picker{
+  width:88px;height:88px;border-radius:50%;
+  position:relative;cursor:pointer;flex-shrink:0;
+}
+.av-picker-img{
+  width:88px;height:88px;border-radius:50%;
+  object-fit:cover;display:block;
+  border:3px solid var(--dc-input);
+}
+.av-picker-letter{
+  width:88px;height:88px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:34px;font-weight:800;color:#fff;
+  border:3px solid var(--dc-input);
+}
+.av-picker-overlay{
+  position:absolute;inset:0;border-radius:50%;
+  background:rgba(0,0,0,.55);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .15s;
+}
+.av-picker:hover .av-picker-overlay{opacity:1}
+.av-picker-overlay svg{width:22px;height:22px;color:#fff}
+.av-picker-hint{font-size:11px;color:var(--dc-muted);text-align:center}
+
+.auth-field{display:flex;flex-direction:column;gap:6px}
+.auth-field label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--dc-muted2)}
+.auth-input{
+  background:var(--dc-input);border:1px solid rgba(0,0,0,.4);border-radius:4px;
+  color:var(--dc-text);font-size:15px;padding:11px 13px;outline:none;
+  transition:border-color .15s;
+}
+.auth-input:focus{border-color:var(--dc-blurple)}
+.auth-input::placeholder{color:var(--dc-muted)}
+
+.auth-err{
+  font-size:12px;color:var(--dc-red);
+  background:rgba(242,63,67,.1);border:1px solid rgba(242,63,67,.2);
+  border-radius:4px;padding:8px 12px;display:none;
+}
+.auth-err.show{display:block}
+
+.btn-auth{
+  background:var(--dc-blurple);color:#fff;border-radius:6px;
+  padding:13px;font-size:15px;font-weight:700;width:100%;
+  transition:background .15s,filter .15s;
+}
+.btn-auth:hover{background:#4752c4;filter:brightness(1.05)}
+
+.auth-footer{
+  text-align:center;font-size:13px;color:var(--dc-muted);
+}
+.auth-footer a{color:var(--dc-blurple);cursor:pointer;text-decoration:none}
+.auth-footer a:hover{text-decoration:underline}
+
+.auth-divider{
+  display:flex;align-items:center;gap:10px;
+  font-size:11px;color:var(--dc-muted);
+}
+.auth-divider::before,.auth-divider::after{
+  content:'';flex:1;height:1px;background:rgba(255,255,255,.07);
+}
+
+/* ── Password strength bar ── */
+.pass-strength-wrap{
+  display:flex;flex-direction:column;gap:5px;
+  margin-top:-6px;
+}
+.pass-strength-bars{
+  display:flex;gap:4px;height:4px;
+}
+.psb{
+  flex:1;border-radius:2px;background:rgba(255,255,255,.1);
+  transition:background .25s ease;
+}
+.pass-strength-label{
+  font-size:11px;font-weight:700;
+  transition:color .25s;
+  height:14px;
+}
+
+/* ═══════════════════════════
+   PROFILE MODAL
+═══════════════════════════ */
+.profile-modal{
+  background:#232428;border-radius:10px;
+  width:480px;overflow:hidden;
+  box-shadow:0 24px 64px rgba(0,0,0,.8);
+  animation:pop .15s ease;
+}
+.pm-banner{
+  height:90px;
+  background:linear-gradient(135deg,#5865f2,#f23f43);
+  position:relative;
+}
+.pm-av-wrap{
+  position:absolute;bottom:-44px;left:20px;
+}
+.pm-av{
+  width:88px;height:88px;border-radius:50%;
+  border:6px solid #232428;
+  object-fit:cover;cursor:pointer;
+  background:#5865f2;
+  display:flex;align-items:center;justify-content:center;
+  font-size:32px;font-weight:800;color:#fff;
+  overflow:hidden;
+  transition:filter .15s;
+}
+.pm-av:hover{filter:brightness(.75)}
+.pm-av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.pm-av-hint{
+  position:absolute;bottom:0;left:0;right:0;
+  background:rgba(0,0,0,.6);border-radius:0 0 50% 50%;
+  text-align:center;font-size:9px;font-weight:700;color:#fff;
+  padding:2px 0 4px;
+  opacity:0;transition:opacity .15s;
+}
+.pm-av:hover .pm-av-hint{opacity:1}
+
+.pm-body{padding:56px 20px 20px;display:flex;flex-direction:column;gap:14px}
+.pm-name-row{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
+}
+.pm-username{
+  font-size:20px;font-weight:800;line-height:1.1;
+}
+.pm-tag{font-size:13px;color:var(--dc-muted);font-weight:500}
+.pm-section{
+  background:var(--dc-input);border-radius:6px;padding:16px;
+  display:flex;flex-direction:column;gap:10px;
+}
+.pm-section-title{
+  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--dc-muted2);margin-bottom:2px;
+}
+.pm-field{display:flex;flex-direction:column;gap:5px}
+.pm-field label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--dc-muted)}
+.pm-input{
+  background:var(--dc-bg);border:1px solid rgba(255,255,255,.08);border-radius:4px;
+  color:var(--dc-text);font-size:14px;padding:9px 11px;outline:none;
+  transition:border-color .15s;
+}
+.pm-input:focus{border-color:var(--dc-blurple)}
+.pm-input::placeholder{color:var(--dc-muted)}
+.pm-actions{display:flex;gap:8px;justify-content:flex-end}
+.btn-pm-save{
+  background:var(--dc-blurple);color:#fff;border-radius:4px;
+  padding:9px 22px;font-size:14px;font-weight:700;
+  transition:background .15s;
+}
+.btn-pm-save:hover{background:#4752c4}
+.btn-pm-cancel{
+  background:transparent;color:var(--dc-muted2);border-radius:4px;
+  padding:9px 16px;font-size:14px;font-weight:600;
+  transition:color .15s;
+}
+.btn-pm-cancel:hover{color:var(--dc-text)}
+.btn-pm-danger{
+  background:transparent;color:var(--dc-red);border-radius:4px;
+  padding:9px 16px;font-size:14px;font-weight:600;border:1px solid rgba(242,63,67,.3);
+  transition:background .15s;margin-right:auto;
+}
+.btn-pm-danger:hover{background:rgba(242,63,67,.15)}
+
+/* ═══════════════════════════
+   SPLASH SCREEN
+═══════════════════════════ */
+#splash{
+  position:fixed;inset:0;z-index:9999;
+  background:#000;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  transition:opacity .5s ease;
+}
+#splash.fade-out{opacity:0;pointer-events:none}
+
+#splash-logo{
+  position:absolute;bottom:32px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:10px;
+  color:rgba(255,255,255,.18);font-size:13px;font-weight:700;letter-spacing:.04em;
+  white-space:nowrap;
+}
+#splash-logo svg{width:18px;height:18px}
+
+#splash-content{
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  text-align:center;padding:0 32px;max-width:480px;
+}
+#splash-tip-label{
+  font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  color:rgba(255,255,255,.35);margin-bottom:2px;
+}
+#splash-tip-text{
+  font-size:13px;color:rgba(255,255,255,.55);line-height:1.65;
+  min-height:40px;
+  animation:tipFade .4s ease;
+}
+@keyframes tipFade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* Loading bar at bottom */
+#splash-bar-wrap{
+  position:absolute;bottom:0;left:0;right:0;height:3px;
+  background:rgba(255,255,255,.06);
+}
+#splash-bar{
+  height:100%;width:0%;
+  background:linear-gradient(90deg,#5865f2,#f23f43);
+  border-radius:0 2px 2px 0;
+  transition:width .3s ease;
+}
+</style>
+</head>
+<body>
+
+<!-- ════ SPLASH SCREEN ════ -->
+<div id="splash">
+  <div id="splash-content">
+    <div id="splash-tip-label">VOCÊ SABIA QUE</div>
+    <div id="splash-tip-text"></div>
+  </div>
+  <div id="splash-bar-wrap"><div id="splash-bar"></div></div>
+  <div id="splash-logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="2" y="3" width="20" height="14" rx="2"/>
+      <polyline points="8,21 12,17 16,21"/>
+    </svg>
+    ZAGO TELA
+  </div>
+</div>
+
+<!-- ════ AUTH SCREEN ════ -->
+<div id="screen-auth" class="hidden">
+  <img id="auth-bg-img" src="" />
+  <div id="auth-bg-overlay"></div>
+
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <div class="auth-tab on" id="auth-tab-login" onclick="switchAuthTab('login')">Entrar</div>
+      <div class="auth-tab" id="auth-tab-register" onclick="switchAuthTab('register')">Criar Conta</div>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="auth-login" class="auth-body">
+      <div class="auth-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8,21 12,17 16,21"/>
+        </svg>
+        ZAGO TELA
+      </div>
+      <div class="auth-title">Bem-vindo de volta!</div>
+      <div class="auth-sub">Estamos animados em te ver de novo.</div>
+
+      <div class="auth-field">
+        <label>E-mail ou usuário</label>
+        <input class="auth-input" id="login-user" type="text" placeholder="seu@email.com" />
+      </div>
+      <div class="auth-field">
+        <label>Senha</label>
+        <input class="auth-input" id="login-pass" type="password" placeholder="••••••••"
+               onkeydown="if(event.key==='Enter') doLogin()" />
+      </div>
+
+      <div class="auth-err" id="login-err"></div>
+
+      <button class="btn-auth" onclick="doLogin()">Entrar</button>
+
+      <div class="auth-footer">
+        Não tem uma conta? <a onclick="switchAuthTab('register')">Cadastre-se</a>
+      </div>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="auth-register" class="auth-body hidden">
+      <div class="auth-logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><polyline points="8,21 12,17 16,21"/>
+        </svg>
+        ZAGO TELA
+      </div>
+      <div class="auth-title">Criar uma conta</div>
+
+      <!-- Avatar picker -->
+      <div class="av-picker-wrap">
+        <div class="av-picker" onclick="$('reg-av-input').click()">
+          <div class="av-picker-letter" id="reg-av-letter" style="background:#5865f2">?</div>
+          <img class="av-picker-img hidden" id="reg-av-img" src="" alt="" />
+          <div class="av-picker-overlay">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+              <circle cx="12" cy="13" r="4"/>
+            </svg>
+          </div>
+        </div>
+        <div class="av-picker-hint">Clique para adicionar foto de perfil</div>
+        <input type="file" id="reg-av-input" accept="image/*,.gif" style="display:none"
+               onchange="previewRegAvatar(event)" />
+      </div>
+
+      <div class="auth-field">
+        <label>Nome de exibição</label>
+        <input class="auth-input" id="reg-name" type="text" placeholder="Seu nome" maxlength="24"
+               oninput="updateRegAvLetter()" />
+      </div>
+      <div class="auth-field">
+        <label>E-mail</label>
+        <input class="auth-input" id="reg-email" type="email" placeholder="seu@email.com" />
+      </div>
+      <div class="auth-field">
+        <label>Senha</label>
+        <input class="auth-input" id="reg-pass" type="password" placeholder="Mínimo 6 caracteres"
+               oninput="checkPassStrength(this.value)" />
+      </div>
+      <!-- Password strength bar -->
+      <div class="pass-strength-wrap">
+        <div class="pass-strength-bars">
+          <div class="psb" id="psb1"></div>
+          <div class="psb" id="psb2"></div>
+          <div class="psb" id="psb3"></div>
+          <div class="psb" id="psb4"></div>
+        </div>
+        <div class="pass-strength-label" id="pass-strength-label"></div>
+      </div>
+      <div class="auth-field">
+        <label>Confirmar senha</label>
+        <input class="auth-input" id="reg-pass2" type="password" placeholder="Repita a senha"
+               onkeydown="if(event.key==='Enter') doRegister()" />
+      </div>
+
+      <div class="auth-err" id="reg-err"></div>
+
+      <button class="btn-auth" onclick="doRegister()">Criar conta</button>
+
+      <div class="auth-footer">
+        Já tem uma conta? <a onclick="switchAuthTab('login')">Entrar</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ PROFILE MODAL ════ -->
+<div id="modal-profile" class="overlay hidden" onclick="if(event.target===this)closeModal('modal-profile')">
+  <div class="profile-modal">
+    <div class="pm-banner" id="pm-banner">
+      <div class="pm-av-wrap">
+        <div class="pm-av" id="pm-av-display" onclick="$('pm-av-input').click()">
+          <span id="pm-av-letter"></span>
+          <img id="pm-av-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:50%" />
+          <div class="pm-av-hint">TROCAR</div>
+        </div>
+        <input type="file" id="pm-av-input" accept="image/*,.gif" style="display:none"
+               onchange="previewProfileAvatar(event)" />
+      </div>
+    </div>
+    <div class="pm-body">
+      <div class="pm-name-row">
+        <div>
+          <div class="pm-username" id="pm-display-name">Usuário</div>
+          <div class="pm-tag" id="pm-display-tag">#0000</div>
+        </div>
+      </div>
+
+      <div class="pm-section">
+        <div class="pm-section-title">Informações da conta</div>
+        <div class="pm-field">
+          <label>Nome de exibição</label>
+          <input class="pm-input" id="pm-name" type="text" maxlength="24" />
+        </div>
+        <div class="pm-field">
+          <label>E-mail</label>
+          <input class="pm-input" id="pm-email" type="email" />
+        </div>
+        <div class="pm-field">
+          <label>Senha atual (para alterar)</label>
+          <input class="pm-input" id="pm-old-pass" type="password" placeholder="Deixe em branco para não alterar" />
+        </div>
+        <div class="pm-field">
+          <label>Nova senha</label>
+          <input class="pm-input" id="pm-new-pass" type="password" placeholder="Nova senha (opcional)" />
+        </div>
+      </div>
+
+      <div class="auth-err" id="pm-err"></div>
+
+      <div class="pm-actions">
+        <button class="btn-pm-danger" onclick="confirmDeleteAccount()">Excluir conta</button>
+        <button class="btn-pm-cancel" onclick="closeModal('modal-profile')">Cancelar</button>
+        <button class="btn-pm-save" onclick="saveProfile()">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════
+     APP SHELL (visible in room)
+════════════════════════════════ -->
+<div id="app">
+
+  <!-- Server list -->
+  <div class="server-list">
+    <div class="srv-icon active" title="ZAGO TELA" style="background:var(--dc-red);font-size:13px;font-weight:900">SS</div>
+    <div class="srv-separator"></div>
+    <div class="srv-icon" title="Adicionar servidor" onclick="toast('Em breve','info')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Channel sidebar -->
+  <div class="channel-sidebar">
+    <div class="sidebar-header">
+      <span>ZAGO TELA</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="6,9 12,15 18,9"/>
+      </svg>
+    </div>
+    <div class="sidebar-scroll">
+
+      <div class="ch-category">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="9,18 15,12 9,6"/></svg>
+        <span>Salas de Voz</span>
+        <div class="ch-add" onclick="openJoin()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+      </div>
+      <div class="ch-item active" id="ch-main" onclick="openJoin()">
+        <svg class="ch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11,5 6,9 2,9 2,15 6,15 11,19 11,5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <span class="ch-name">Geral</span>
+        <span class="live-badge hidden" id="ch-live-badge">AO VIVO</span>
+        <div class="ch-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+      </div>
+      <div class="ch-item" onclick="openJoin()">
+        <svg class="ch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11,5 6,9 2,9 2,15 6,15 11,19 11,5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+        <span class="ch-name">Apresentações</span>
+        <div class="ch-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+      </div>
+
+      <div class="ch-category" style="margin-top:8px">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="9,18 15,12 9,6"/></svg>
+        <span>Canais de Texto</span>
+        <div class="ch-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+      </div>
+      <div class="ch-item">
+        <svg class="ch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <span class="ch-name">geral</span>
+        <div class="ch-plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+      </div>
+
+      <!-- Connected users list -->
+      <div class="ch-category" style="margin-top:8px" id="vc-category">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><polyline points="9,18 15,12 9,6"/></svg>
+        <span>Na chamada</span>
+      </div>
+      <div id="vc-users"></div>
+
+    </div>
+
+    <!-- User panel -->
+    <div class="user-panel">
+      <div class="up-av" id="up-av" style="background:#5865f2;overflow:hidden;cursor:pointer" onclick="openProfile()" title="Editar perfil">
+        <span id="up-av-letter">U</span>
+        <img id="up-av-img" src="" alt="" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:50%;position:absolute;inset:0" />
+      </div>
+      <div class="up-info" style="cursor:pointer" onclick="openProfile()">
+        <div class="up-name" id="up-name">Usuário</div>
+        <div class="up-status" id="up-status">Disponível</div>
+      </div>
+      <div class="up-btns">
+        <button class="up-btn" id="up-mic" onclick="toggleMic()" title="Microfone">
+          <svg id="up-mic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="1" y1="1" x2="23" y2="23"/>
+            <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/>
+            <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/>
+            <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+        </button>
+        <button class="up-btn" onclick="openProfile()" title="Configurações de perfil">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
+          </svg>
+        </button>
+        <button class="up-btn" onclick="doLogout()" title="Sair da conta" style="color:var(--dc-red)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16,17 21,12 16,7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <div class="main">
+    <!-- Topbar -->
+    <div class="topbar">
+      <div class="tb-hash">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11,5 6,9 2,9 2,15 6,15 11,19 11,5"/>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+        </svg>
+      </div>
+      <span class="tb-channel-name">Geral</span>
+      <div class="tb-sep"></div>
+      <div class="tb-status">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="tb-green">
+          <circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/>
+        </svg>
+        <span id="tb-room-status">Nenhuma chamada ativa</span>
+      </div>
+      <div class="tb-right">
+        <button class="tb-btn" onclick="openRoomsModal()" title="Ver salas">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+          </svg>
+        </button>
+        <button class="tb-btn" onclick="copyCode()" title="Copiar código" id="tb-copy" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="9" y="9" width="13" height="13" rx="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+        </button>
+        <button class="tb-btn" onclick="toggleRightPanel()" title="Membros">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87m-4-12a4 4 0 0 1 0 7.75"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Call area -->
+    <div class="call-area">
+      <div class="video-grid" id="video-grid">
+        <div id="grid-empty" style="color:#4f545c;display:flex;flex-direction:column;align-items:center;gap:12px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="64" height="64" style="opacity:.3">
+            <polygon points="11,5 6,9 2,9 2,15 6,15 11,19 11,5"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <p style="font-size:15px;font-weight:600;opacity:.4">Nenhuma chamada ativa</p>
+          <p style="font-size:13px;opacity:.3">Crie ou entre numa sala para começar</p>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="call-controls" id="call-controls" style="display:none">
+        <div class="cc-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+            <polygon points="11,5 6,9 2,9 2,15 6,15 11,19 11,5"/>
+          </svg>
+          <span id="cc-room-name">—</span>
+        </div>
+        <div class="cc-center">
+          <!-- Mic -->
+          <button class="cc-btn muted" id="cc-mic" onclick="toggleMic()" title="Microfone">
+            <svg id="cc-mic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="1" y1="1" x2="23" y2="23"/>
+              <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/>
+              <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/>
+              <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+          </button>
+          <!-- Screen share -->
+          <button class="cc-btn" id="cc-share" onclick="toggleShare()" title="Compartilhar tela">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="3" width="20" height="14" rx="2"/>
+              <polyline points="8,21 12,17 16,21"/>
+            </svg>
+          </button>
+          <!-- Grid view -->
+          <button class="cc-btn" onclick="toast('Visualização em breve','info')" title="Ver participantes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+            </svg>
+          </button>
+          <!-- Activities -->
+          <button class="cc-btn" onclick="toast('Em breve','info')" title="Mais opções">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>
+            </svg>
+          </button>
+          <!-- Leave -->
+          <div class="leave-group">
+            <button class="cc-btn-leave" onclick="leave()" title="Sair da chamada">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="9,21 3,21 3,3 9,3"/>
+                <polyline points="16,17 21,12 16,7"/>
+                <line x1="21" y1="12" x2="9" y2="12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="cc-right">
+          <button class="cc-btn" onclick="toggleRightPanel()" title="Membros">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87m-4-12a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </button>
+          <button class="cc-btn" onclick="copyCode()" title="Convidar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right panel (members) -->
+  <div class="right-panel" id="right-panel">
+    <div class="rp-header">Membros</div>
+    <div class="rp-scroll">
+      <div class="rp-section-label" id="rp-section">Na chamada — <span id="rp-count">0</span></div>
+      <div id="member-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ JOIN SCREEN ════ -->
+<div id="screen-join">
+  <!-- GIF background -->
+  <img id="join-bg-gif" src="" alt="" />
+  <div id="join-bg-overlay"></div>
+
+  <!-- Button to pick GIF -->
+  <button id="btn-remove-bg" onclick="removeBg()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+    </svg>
+    Remover fundo
+  </button>
+
+  <!-- Logout button -->
+  <button id="btn-join-logout" onclick="doLogout()" id="btn-join-logout">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+      <polyline points="16,17 21,12 16,7"/>
+      <line x1="21" y1="12" x2="9" y2="12"/>
+    </svg>
+    <span id="btn-join-logout-label">Desconectar</span>
+  </button>
+  <label id="btn-change-bg" title="Escolher GIF ou imagem de fundo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="3" y="3" width="18" height="18" rx="2"/>
+      <circle cx="8.5" cy="8.5" r="1.5"/>
+      <polyline points="21,15 16,10 5,21"/>
+    </svg>
+    Escolher fundo
+    <input type="file" accept="image/*,.gif" style="display:none" onchange="loadBgFile(event)" />
+  </label>
+  <div class="join-modal">
+    <div class="jm-header">
+      <h2>Entrar numa chamada</h2>
+      <p>Crie uma sala ou entre com um código. Sem instalação.</p>
+    </div>
+    <div class="jm-body">
+      <div class="jm-field">
+        <label>Seu apelido</label>
+        <input class="jm-input" id="inp-name" type="text" placeholder="Como quer ser chamado?" maxlength="24" />
+      </div>
+
+      <div class="jm-toggle-row" onclick="togglePriv()" id="priv-row">
+        <div class="jm-toggle-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          Sala privada (senha)
+        </div>
+        <div class="jm-sw" id="jm-sw"></div>
+      </div>
+
+      <div class="jm-pass" id="jm-pass">
+        <div class="jm-field">
+          <label>Senha da sala</label>
+          <input class="jm-input" id="inp-senha" type="password" placeholder="Defina uma senha" maxlength="32" />
+        </div>
+      </div>
+
+      <div class="jm-btns">
+        <button class="btn-dc-primary" onclick="hostRoom()">
+          Criar Sala
+        </button>
+      </div>
+
+      <div class="jm-divider">ou entre numa sala</div>
+
+      <div class="jm-enter-row">
+        <input class="jm-input" id="inp-code" type="text" placeholder="Cole o código"
+               onkeydown="if(event.key==='Enter') joinRoom()" />
+        <button class="btn-dc-danger" onclick="joinRoom()" style="border-radius:4px;padding:0 18px;font-size:14px;font-weight:600;white-space:nowrap">Entrar</button>
+      </div>
+
+      <p class="jm-status" id="join-status"></p>
+    </div>
+  </div>
+</div>
+
+<!-- ════ MODAL: VER SALAS ════ -->
+<div id="modal-rooms" class="overlay hidden" onclick="if(event.target===this)closeModal('modal-rooms')">
+  <div class="dc-modal">
+    <h3>Salas ao Vivo</h3>
+    <p>Salas públicas abertas agora. Clique para entrar direto.</p>
+    <div class="rooms-toolbar">
+      <span class="rooms-count-lbl" id="rooms-count">0 salas</span>
+      <button class="btn-refresh" onclick="loadRooms()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23,4 23,10 17,10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Atualizar
+      </button>
+    </div>
+    <div class="rooms-scroll" id="rooms-list"></div>
+    <div class="dc-modal-btns">
+      <button class="btn-modal-cancel" onclick="closeModal('modal-rooms')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ MODAL: SENHA ════ -->
+<div id="modal-pw" class="overlay hidden" onclick="if(event.target===this)closeModal('modal-pw')">
+  <div class="dc-modal">
+    <h3>🔒 Sala Privada</h3>
+    <p>Solicite a senha ao apresentador da sala.</p>
+    <input class="jm-input" id="inp-pw" type="password" placeholder="Digite a senha"
+           maxlength="32" onkeydown="if(event.key==='Enter') confirmPw()" />
+    <div class="dc-modal-btns">
+      <button class="btn-modal-cancel" onclick="closeModal('modal-pw')">Cancelar</button>
+      <button class="btn-modal-ok" onclick="confirmPw()">Entrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Status overlay -->
+<div id="status-overlay" class="hidden">
+  <div class="spin"></div>
+  <p id="status-msg">Conectando...</p>
+  <small id="status-sub"></small>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ════════════════════════════════
+   ACCOUNT SYSTEM
+════════════════════════════════ */
+const ACCOUNTS_KEY = 'ss_accounts';
+const SESSION_KEY  = 'ss_session';
+let currentUser = null; // { id, name, email, passHash, avatar, tag, color }
+
+/* ── Simple hash (not crypto, just obfuscation for localStorage) ── */
+function simpleHash(str){
+  let h=0;for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0}
+  return h.toString(16);
+}
+
+function getAccounts(){
+  try{return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)||'{}')}catch{return{}}
+}
+function saveAccounts(obj){localStorage.setItem(ACCOUNTS_KEY,JSON.stringify(obj))}
+
+function genTag(){return String(Math.floor(Math.random()*9000)+1000)}
+
+/* ── Auth screen ── */
+function showAuthScreen(){
+  $('screen-auth').classList.remove('hidden');
+  // Reuse the join-screen bg if set
+  try{
+    const bg=localStorage.getItem('ss_bg');
+    if(bg){$('auth-bg-img').src=bg;$('auth-bg-img').style.display='block'}
+  }catch(e){}
+}
+
+function switchAuthTab(tab){
+  $('auth-tab-login').classList.toggle('on', tab==='login');
+  $('auth-tab-register').classList.toggle('on', tab==='register');
+  $('auth-login').classList.toggle('hidden', tab!=='login');
+  $('auth-register').classList.toggle('hidden', tab!=='register');
+  $('login-err').classList.remove('show');
+  $('reg-err').classList.remove('show');
+}
+
+function showAuthError(id,msg){
+  const el=$(id);el.textContent=msg;el.classList.add('show');
+}
+
+/* ── Register ── */
+let regAvatarData = null;
+
+function updateRegAvLetter(){
+  const n=$('reg-name').value.trim();
+  $('reg-av-letter').textContent=n?n[0].toUpperCase():'?';
+}
+
+/* ── Password strength ── */
+function checkPassStrength(pass){
+  let score=0;
+  if(pass.length>=6)  score++;
+  if(pass.length>=10) score++;
+  if(/[A-Z]/.test(pass)&&/[a-z]/.test(pass)) score++;
+  if(/[0-9]/.test(pass)&&/[^A-Za-z0-9]/.test(pass)) score++;
+
+  const colors=['','#f23f43','#f0b132','#5865f2','#23a559'];
+  const labels=['','Muito fraca','Fraca','Boa','Forte'];
+
+  for(let i=1;i<=4;i++){
+    const bar=$('psb'+i);
+    bar.style.background = i<=score ? colors[score] : 'rgba(255,255,255,.1)';
+  }
+  const lbl=$('pass-strength-label');
+  lbl.textContent = pass.length===0 ? '' : labels[score]||'';
+  lbl.style.color  = colors[score]||'transparent';
+}
+
+function previewRegAvatar(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    regAvatarData=ev.target.result;
+    $('reg-av-img').src=regAvatarData;
+    $('reg-av-img').classList.remove('hidden');
+    $('reg-av-letter').style.display='none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function doRegister(){
+  const name=$('reg-name').value.trim();
+  const email=$('reg-email').value.trim().toLowerCase();
+  const pass=$('reg-pass').value;
+  const pass2=$('reg-pass2').value;
+
+  if(!name){showAuthError('reg-err','Digite seu nome.');return}
+  if(!email||!email.includes('@')){showAuthError('reg-err','E-mail inválido.');return}
+  if(pass.length<6){showAuthError('reg-err','Senha deve ter ao menos 6 caracteres.');return}
+  if(pass!==pass2){showAuthError('reg-err','As senhas não coincidem.');return}
+
+  const accounts=getAccounts();
+  if(Object.values(accounts).find(a=>a.email===email)){
+    showAuthError('reg-err','Este e-mail já está cadastrado.');return
+  }
+
+  const colors=['#5865f2','#f23f43','#23a559','#f0b132','#eb459e','#3498db'];
+  const id='u_'+Date.now();
+  const user={
+    id, name, email,
+    passHash: simpleHash(pass),
+    avatar: regAvatarData||null,
+    tag: genTag(),
+    color: colors[Math.floor(Math.random()*colors.length)]
+  };
+  accounts[id]=user;
+  saveAccounts(accounts);
+  localStorage.setItem(SESSION_KEY, id);
+  currentUser=user;
+  enterApp();
+}
+
+/* ── Login ── */
+function doLogin(){
+  const raw=$('login-user').value.trim().toLowerCase();
+  const pass=$('login-pass').value;
+
+  if(!raw||!pass){showAuthError('login-err','Preencha todos os campos.');return}
+
+  const accounts=getAccounts();
+  const user=Object.values(accounts).find(
+    a=>a.email===raw || a.name.toLowerCase()===raw
+  );
+
+  if(!user||user.passHash!==simpleHash(pass)){
+    showAuthError('login-err','E-mail/usuário ou senha incorretos.');return
+  }
+
+  localStorage.setItem(SESSION_KEY,user.id);
+  currentUser=user;
+  enterApp();
+}
+
+/* ── Enter app after auth ── */
+function enterApp(){
+  $('screen-auth').classList.add('hidden');
+  $('inp-name').value=currentUser.name;
+  applyUserToPanel();
+  updateLogoutBtn();
+  toast(`Bem-vindo, ${currentUser.name}!`,'ok');
+}
+
+function updateLogoutBtn(){
+  const lbl=$('btn-join-logout-label');
+  if(lbl && currentUser) lbl.textContent=`Sair (${currentUser.name})`;
+}
+
+function applyUserToPanel(){
+  if(!currentUser)return;
+  $('up-name').textContent=currentUser.name;
+  $('up-av-letter').textContent=currentUser.name[0].toUpperCase();
+  $('up-av').style.background=currentUser.color;
+  if(currentUser.avatar){
+    $('up-av-img').src=currentUser.avatar;
+    $('up-av-img').style.display='block';
+    $('up-av-letter').style.display='none';
+  } else {
+    $('up-av-img').style.display='none';
+    $('up-av-letter').style.display='block';
+  }
+}
+
+/* ── Profile Modal ── */
+let pmAvatarData = null; // pending new avatar
+
+function openProfile(){
+  if(!currentUser)return;
+  pmAvatarData=null;
+  // Fill fields
+  $('pm-name').value=currentUser.name;
+  $('pm-email').value=currentUser.email;
+  $('pm-old-pass').value='';
+  $('pm-new-pass').value='';
+  $('pm-display-name').textContent=currentUser.name;
+  $('pm-display-tag').textContent='#'+currentUser.tag;
+  $('pm-err').classList.remove('show');
+  // Avatar
+  const avLetter=$('pm-av-letter');
+  const avImg=$('pm-av-img');
+  avLetter.textContent=currentUser.name[0].toUpperCase();
+  $('pm-av-display').style.background=currentUser.color;
+  if(currentUser.avatar){
+    avImg.src=currentUser.avatar;avImg.style.display='block';
+    avLetter.style.display='none';
+  } else {
+    avImg.style.display='none';avLetter.style.display='block';
+  }
+  // Banner color
+  $('pm-banner').style.background=`linear-gradient(135deg,${currentUser.color},#f23f43)`;
+  $('modal-profile').classList.remove('hidden');
+}
+
+function previewProfileAvatar(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    pmAvatarData=ev.target.result;
+    const avImg=$('pm-av-img');
+    avImg.src=pmAvatarData;avImg.style.display='block';
+    $('pm-av-letter').style.display='none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveProfile(){
+  const name=$('pm-name').value.trim();
+  const email=$('pm-email').value.trim().toLowerCase();
+  const oldPass=$('pm-old-pass').value;
+  const newPass=$('pm-new-pass').value;
+
+  if(!name){showAuthError('pm-err','Nome não pode estar vazio.');return}
+  if(!email||!email.includes('@')){showAuthError('pm-err','E-mail inválido.');return}
+
+  const accounts=getAccounts();
+
+  // Check email conflict
+  const conflict=Object.values(accounts).find(a=>a.email===email&&a.id!==currentUser.id);
+  if(conflict){showAuthError('pm-err','Este e-mail já está em uso.');return}
+
+  // Password change
+  if(newPass){
+    if(!oldPass){showAuthError('pm-err','Informe a senha atual para alterar.');return}
+    if(simpleHash(oldPass)!==currentUser.passHash){showAuthError('pm-err','Senha atual incorreta.');return}
+    if(newPass.length<6){showAuthError('pm-err','Nova senha deve ter ao menos 6 caracteres.');return}
+    currentUser.passHash=simpleHash(newPass);
+  }
+
+  currentUser.name=name;
+  currentUser.email=email;
+  if(pmAvatarData) currentUser.avatar=pmAvatarData;
+
+  accounts[currentUser.id]=currentUser;
+  saveAccounts(accounts);
+
+  applyUserToPanel();
+  $('inp-name').value=currentUser.name;
+  $('pm-display-name').textContent=currentUser.name;
+  closeModal('modal-profile');
+  toast('Perfil atualizado!','ok');
+}
+
+function confirmDeleteAccount(){
+  if(!confirm('Tem certeza que deseja excluir sua conta? Esta ação não pode ser desfeita.'))return;
+  const accounts=getAccounts();
+  delete accounts[currentUser.id];
+  saveAccounts(accounts);
+  localStorage.removeItem(SESSION_KEY);
+  currentUser=null;
+  closeModal('modal-profile');
+  location.reload();
+}
+
+function doLogout(){
+  localStorage.removeItem(SESSION_KEY);
+  currentUser=null;
+  location.reload();
+}
+
+/* ── Check session on load ── */
+function checkSession(){
+  try{
+    const id=localStorage.getItem(SESSION_KEY);
+    if(!id)return false;
+    const accounts=getAccounts();
+    if(accounts[id]){currentUser=accounts[id];return true}
+  }catch(e){}
+  return false;
+}
+
+/* ════════════════════════════════
+   ZAGO TELA — Discord-style UI
+   PeerJS + localStorage registry
+════════════════════════════════ */
+const REGISTRY_KEY='ss_rooms_v3';
+let peer=null,myId=null,myName='',myRole=null;
+let roomCode=null,isPrivate=false,roomPass='';
+let localStream=null,isSharing=false,isMuted=true;
+let privOn=false,pendingCode=null;
+const dataConns={},mediaCalls={},participants={};
+
+const $=id=>document.getElementById(id);
+const COLORS=['#5865f2','#eb459e','#3ba55c','#f0b232','#ed4245','#9b59b6'];
+const rndColor=()=>COLORS[Math.floor(Math.random()*COLORS.length)];
+const avatarL=n=>(n||'?')[0].toUpperCase();
+const timeNow=()=>{const d=new Date();return`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+
+/* ── Toast ── */
+function toast(msg,type='info'){
+  const t=$('toast');t.textContent=msg;t.className=type;t.classList.add('show');
+  clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),2800);
+}
+function setStatus(m,s=''){$('status-msg').textContent=m;$('status-sub').textContent=s;$('status-overlay').classList.remove('hidden')}
+function hideStatus(){$('status-overlay').classList.add('hidden')}
+function setJS(m,e=false){const el=$('join-status');el.textContent=m;el.className=e?'jm-status err':'jm-status'}
+
+/* ── Private toggle ── */
+function togglePriv(){
+  privOn=!privOn;
+  $('jm-sw').classList.toggle('on',privOn);
+  $('jm-pass').classList.toggle('open',privOn);
+}
+
+/* ── Right panel toggle ── */
+function toggleRightPanel(){
+  $('right-panel').classList.toggle('hidden');
+}
+
+/* ── Modals ── */
+function closeModal(id){$(id).classList.add('hidden')}
+function openJoin(){/* join screen already visible on start */}
+
+/* ── Registry ── */
+function getRooms(){try{return JSON.parse(localStorage.getItem(REGISTRY_KEY)||'{}')}catch{return{}}}
+function saveRooms(o){localStorage.setItem(REGISTRY_KEY,JSON.stringify(o))}
+function registerRoom(code,hostName,priv){const r=getRooms();r[code]={code,hostName,priv,ts:Date.now(),people:1};saveRooms(r)}
+function unregisterRoom(code){const r=getRooms();delete r[code];saveRooms(r)}
+function updatePeople(code,d){const r=getRooms();if(r[code]){r[code].people=Math.max(1,(r[code].people||1)+d);r[code].ts=Date.now();saveRooms(r)}}
+function pruneRooms(){const r=getRooms();const now=Date.now();let ch=false;Object.keys(r).forEach(k=>{if(now-r[k].ts>7200000){delete r[k];ch=true}});if(ch)saveRooms(r)}
+
+/* ── Ver Salas ── */
+function openRoomsModal(){$('modal-rooms').classList.remove('hidden');loadRooms()}
+function loadRooms(){
+  pruneRooms();const rooms=getRooms();
+  const arr=Object.values(rooms).sort((a,b)=>b.ts-a.ts);
+  $('rooms-count').textContent=`${arr.length} sala${arr.length!==1?'s':''}`;
+  const list=$('rooms-list');list.innerHTML='';
+  if(!arr.length){list.innerHTML='<div class="no-rooms-msg">Nenhuma sala pública aberta agora.</div>';return}
+  arr.forEach(r=>{
+    const d=document.createElement('div');d.className='room-row';
+    d.innerHTML=`<div class="rr-dot"></div>
+      <div class="rr-info">
+        <div class="rr-name">${r.hostName}</div>
+        <div class="rr-meta">Código: <strong style="color:#dbdee1;font-family:monospace">${r.code}</strong> · ${r.people||1} pessoa${(r.people||1)>1?'s':''}</div>
+      </div>
+      <span class="rr-badge ${r.priv?'rr-priv':'rr-pub'}">${r.priv?'🔒 Privada':'● Pública'}</span>
+      <div class="rr-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="9,18 15,12 9,6"/></svg></div>`;
+    d.onclick=()=>{closeModal('modal-rooms');quickJoin(r.code,r.priv)};
+    list.appendChild(d);
+  });
+}
+function quickJoin(code,priv){
+  $('inp-code').value=code;
+  if(priv){pendingCode=code;$('inp-pw').value='';$('modal-pw').classList.remove('hidden')}
+  else joinRoom();
+}
+function confirmPw(){
+  const pw=$('inp-pw').value.trim();
+  if(!pw){toast('Digite a senha.','err');return}
+  closeModal('modal-pw');joinWithPassword(pendingCode,pw);
+}
+
+/* ── Participants UI ── */
+function addVCell(id,name,isMe,role){
+  if(document.getElementById(`vc-${id}`)) return;
+  $('grid-empty').classList.add('hidden');
+  const grid=$('video-grid');
+  const wrap=document.createElement('div');wrap.className='vcell';wrap.id=`vc-${id}`;
+  const bg = isMe && currentUser ? currentUser.color : rndColor();
+  const avatarHtml = isMe && currentUser && currentUser.avatar
+    ? `<img src="${currentUser.avatar}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;box-shadow:0 4px 24px rgba(0,0,0,.5)" />`
+    : `<div class="vcell-av" style="background:${bg}">${avatarL(name)}</div>`;
+  wrap.innerHTML=`<video id="vid-${id}" autoplay playsinline ${isMe?'muted':''}></video>
+    <div class="vcell-av-wrap" id="vca-${id}">${avatarHtml}</div>
+    <div class="vcell-name-badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12" class="hidden" id="mic-badge-${id}">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+      </svg>
+      ${isMe?'<strong>'+name+'</strong>':name}
+    </div>
+    <div class="vcell-live">AO VIVO</div>
+    <div class="vcell-opts">
+      <div class="vcell-opt-btn" onclick="toast('Opções em breve','info')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      </div>
+    </div>`;
+  grid.appendChild(wrap);
+  updateGridLayout();
+}
+function removeVCell(id){
+  const c=document.getElementById(`vc-${id}`);if(c)c.remove();
+  if(!$('video-grid').querySelectorAll('.vcell').length) $('grid-empty').classList.remove('hidden');
+  updateGridLayout();
+}
+function updateGridLayout(){
+  const grid=$('video-grid');
+  const n=grid.querySelectorAll('.vcell').length;
+  grid.classList.toggle('solo',n<=1);
+}
+
+function addMember(id,name,role,isMe=false){
+  if(document.getElementById(`m-${id}`)) return;
+  const div=document.createElement('div');div.className='member-item';div.id=`m-${id}`;
+  const bg = isMe && currentUser ? currentUser.color : rndColor();
+  const avInner = isMe && currentUser && currentUser.avatar
+    ? `<img src="${currentUser.avatar}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;position:absolute;inset:0" />`
+    : avatarL(name);
+  div.innerHTML=`<div class="m-av" style="background:${bg};position:relative">
+      ${avInner}<div class="m-av-status" style="background:${isMe?'#23a559':'#80848e'}"></div></div>
+    <div style="flex:1;min-width:0">
+      <div class="m-name">${name}</div>
+      <div class="m-tag">${role}</div>
+    </div>
+    ${role==='Anfitrião'?'<span class="m-badge badge-host">HOST</span>':''}
+    ${isMe?'<span class="m-badge badge-you">VOCÊ</span>':''}`;
+  $('member-list').appendChild(div);
+  updateMemberCount();
+  addVCUser(id,name,isMe);
+}
+function removeMember(id){
+  const d=document.getElementById(`m-${id}`);if(d)d.remove();
+  updateMemberCount();
+  removeVCUser(id);
+}
+function updateMemberCount(){
+  const n=$('member-list').querySelectorAll('.member-item').length;
+  $('rp-count').textContent=n;
+  $('pcnt')&&($('pcnt').textContent=n);
+}
+function addVCUser(id,name,isMe){
+  if(document.getElementById(`vcu-${id}`)) return;
+  const d=document.createElement('div');d.className='ch-user';d.id=`vcu-${id}`;
+  const bg=rndColor();
+  d.innerHTML=`<div class="ch-user-av" style="background:${bg}">${avatarL(name)}</div>
+    <span class="ch-user-name">${name}${isMe?' (Você)':''}</span>
+    <div class="ch-user-icons">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+        <polygon points="11,5 6,9 2,9 2,15 6,15 11,19 11,5"/>
+      </svg>
+    </div>`;
+  $('vc-users').appendChild(d);
+}
+function removeVCUser(id){
+  const d=document.getElementById(`vcu-${id}`);if(d)d.remove();
+}
+
+/* ── Streams ── */
+function attachStream(peerId,stream){
+  const vid=document.getElementById(`vid-${peerId}`);
+  const cell=document.getElementById(`vc-${peerId}`);
+  if(vid&&stream&&stream.getVideoTracks().length>0){
+    vid.srcObject=stream;
+    if(cell){
+      cell.classList.add('has-video','sharing','screen-view');
+      document.getElementById(`vca-${peerId}`)?.classList.add('hidden');
+    }
+  }
+}
+function detachStream(peerId){
+  const vid=document.getElementById(`vid-${peerId}`);
+  const cell=document.getElementById(`vc-${peerId}`);
+  if(vid)vid.srcObject=null;
+  if(cell){
+    cell.classList.remove('has-video','sharing','screen-view');
+    document.getElementById(`vca-${peerId}`)?.classList.remove('hidden');
+  }
+}
+function createSilentStream(){return new AudioContext().createMediaStreamDestination().stream}
+
+/* ── Copy code ── */
+function copyCode(){
+  if(!roomCode){toast('Nenhuma sala ativa.','err');return}
+  navigator.clipboard.writeText(roomCode).then(()=>toast('Código copiado!','ok'));
+}
+
+/* ── Enter room ── */
+function enterRoom(code,name,role,priv){
+  roomCode=code;myName=name;myRole=role;isPrivate=priv;
+  $('screen-join').classList.add('hidden');
+  $('call-controls').style.display='flex';
+  $('cc-room-name').textContent=code;
+  $('tb-room-status').textContent='Na chamada — '+code;
+  $('tb-copy').style.display='flex';
+  $('ch-live-badge').classList.remove('hidden');
+  $('up-name').textContent=name;
+  $('up-status').textContent=priv?'🔒 Sala privada':'Sala pública';
+  const avEl=$('up-av');avEl.textContent=avatarL(name);avEl.style.background=rndColor();
+  hideStatus();
+  participants[myId]={name,role};
+  addVCell(myId,name,true,role);
+  addMember(myId,name,role,true);
+  toast(`Entrou na sala "${code}"`, 'ok');
+}
+
+/* ════════ HOST ════════ */
+function hostRoom(){
+  const name=$('inp-name').value.trim()||'Anônimo';
+  const priv=privOn;
+  const pass=priv?$('inp-senha').value.trim():'';
+  if(priv&&!pass){toast('Defina uma senha.','err');return}
+  myRole='host';roomPass=pass;isPrivate=priv;
+  const code='sala-'+Math.random().toString(36).slice(2,7).toUpperCase();
+  setStatus('Criando sala…','Aguarde');setJS('Conectando…');
+  peer=new Peer(code,{debug:0});
+  peer.on('open',id=>{
+    myId=id;
+    if(!priv)registerRoom(code,name,false);
+    enterRoom(code,name,'Anfitrião',priv);
+    listenAsHost();
+  });
+  peer.on('error',err=>{
+    hideStatus();
+    if(err.type==='unavailable-id'){toast('Código em uso, tentando…','info');setTimeout(hostRoom,600)}
+    else{toast('Erro: '+err.message,'err');setJS('Erro. Tente novamente.',true)}
+  });
+}
+function listenAsHost(){
+  peer.on('connection',conn=>{
+    conn.on('open',()=>{
+      conn.once('data',data=>{
+        if(data.type!=='join'){conn.close();return}
+        if(isPrivate&&data.pass!==roomPass){conn.send({type:'auth-fail'});conn.close();return}
+        conn.send({type:'auth-ok'});
+        setupDataConn(conn,data);
+      });
+    });
+  });
+  peer.on('call',call=>{call.answer(localStream||undefined);mediaCalls[call.peer]=call});
+}
+
+/* ════════ VIEWER ════════ */
+function joinRoom(){
+  const raw=$('inp-code').value.trim().toUpperCase();
+  if(!raw){toast('Cole o código da sala.','err');return}
+  const code=raw.startsWith('SALA-')?raw:'SALA-'+raw;
+  pendingCode=code;
+  const rooms=getRooms();
+  const found=Object.values(rooms).find(r=>r.code.toUpperCase()===code);
+  if(found&&found.priv){$('inp-pw').value='';$('modal-pw').classList.remove('hidden');return}
+  joinWithPassword(code,'');
+}
+function joinWithPassword(code,pass){
+  const name=$('inp-name').value.trim()||'Anônimo';
+  myRole='viewer';roomPass=pass;
+  setStatus('Entrando na sala…',code);setJS('Conectando…');
+  peer=new Peer(undefined,{debug:0});
+  peer.on('open',id=>{
+    myId=id;
+    const hostId=code.toLowerCase();
+    const conn=peer.connect(hostId,{reliable:true});
+    conn.on('open',()=>conn.send({type:'join',id:myId,name,role:'Espectador',pass}));
+    conn.on('data',data=>{
+      if(data.type==='auth-fail'){hideStatus();toast('Senha incorreta.','err');setJS('Senha incorreta.',true);peer.destroy();peer=null;return}
+      if(data.type==='auth-ok'){
+        setupDataConn(conn,null);
+        enterRoom(conn.peer,name,'Espectador',pass!=='');
+        const call=peer.call(conn.peer,createSilentStream());
+        call.on('stream',s=>attachStream(conn.peer,s));
+        mediaCalls[conn.peer]=call;
+        return;
+      }
+      handleData(conn,data);
+    });
+    conn.on('error',err=>{hideStatus();toast('Erro: '+err,'err');setJS('Falha.',true)});
+    conn.on('close',()=>{const p=participants[conn.peer];if(p)toast(`${p.name} encerrou a sala`,'info');removeParticipant(conn.peer)});
+  });
+  peer.on('error',err=>{
+    hideStatus();
+    if(err.type==='peer-unavailable'){toast('Sala não encontrada.','err');setJS('Sala não encontrada.',true)}
+    else{toast('Erro: '+err.message,'err');setJS('Erro.',true)}
+  });
+}
+
+/* ── Data connections ── */
+function setupDataConn(conn,joinData){
+  dataConns[conn.peer]=conn;
+  if(joinData){
+    const{id,name,role}=joinData;
+    participants[id]={name,role};addVCell(id,name,false,role);addMember(id,name,role);
+    toast(`${name} entrou na chamada`,'info');updatePeople(roomCode,1);
+    conn.send({type:'roster',list:Object.entries(participants).map(([i,v])=>({id:i,...v}))});
+    if(isSharing&&localStream){const call=peer.call(id,localStream);mediaCalls[id]=call}
+    conn.on('data',data=>handleData(conn,data));
+    conn.on('close',()=>{const p=participants[conn.peer];if(p){toast(`${p.name} saiu`,'info');updatePeople(roomCode,-1)}removeParticipant(conn.peer)});
+    return;
+  }
+  conn.on('data',data=>handleData(conn,data));
+  conn.on('close',()=>{const p=participants[conn.peer];if(p)toast(`${p.name} saiu`,'info');removeParticipant(conn.peer)});
+}
+function handleData(conn,data){
+  if(!data||!data.type)return;
+  if(data.type==='roster')data.list.forEach(p=>{if(p.id===myId)return;participants[p.id]={name:p.name,role:p.role};addVCell(p.id,p.name,false,p.role);addMember(p.id,p.name,p.role)});
+  else if(data.type==='chat'){}// no chat panel in this layout
+  else if(data.type==='share-stop')detachStream(conn.peer);
+  else if(data.type==='leave'){const p=participants[conn.peer];if(p)toast(`${p.name} saiu`,'info');removeParticipant(conn.peer)}
+}
+function removeParticipant(id){
+  delete participants[id];delete dataConns[id];
+  if(mediaCalls[id]){mediaCalls[id].close();delete mediaCalls[id]}
+  removeVCell(id);removeMember(id);
+}
+
+/* ── Screen Share ── */
+async function toggleShare(){if(isSharing)stopShare();else await startShare()}
+async function startShare(){
+  try{localStream=await navigator.mediaDevices.getDisplayMedia({video:{cursor:'always'},audio:false})}
+  catch{toast('Captura cancelada.','err');return}
+  isSharing=true;$('cc-share').classList.add('sharing');
+  const vid=document.getElementById(`vid-${myId}`);
+  const cell=document.getElementById(`vc-${myId}`);
+  if(vid){vid.srcObject=localStream;if(cell){cell.classList.add('has-video','sharing','screen-view');document.getElementById(`vca-${myId}`)?.classList.add('hidden')}}
+  Object.keys(dataConns).forEach(pid=>{const call=peer.call(pid,localStream);if(call)mediaCalls[pid]=call});
+  localStream.getVideoTracks()[0].addEventListener('ended',stopShare);
+}
+function stopShare(){
+  if(!isSharing)return;isSharing=false;
+  if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
+  $('cc-share').classList.remove('sharing');
+  detachStream(myId);
+  broadcast({type:'share-stop'});
+}
+function broadcast(data){Object.values(dataConns).forEach(c=>{if(c.open)c.send(data)})}
+
+/* ── Mic ── */
+function toggleMic(){
+  isMuted=!isMuted;
+  $('cc-mic').classList.toggle('muted',isMuted);
+  $('up-mic').style.color=isMuted?'var(--dc-red)':'var(--dc-muted2)';
+  // swap svg
+  const svgOff=`<line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>`;
+  const svgOn=`<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>`;
+  $('cc-mic-svg').innerHTML=isMuted?svgOff:svgOn;
+  $('up-mic-svg').innerHTML=isMuted?svgOff:svgOn;
+  toast(isMuted?'Mudo':'Microfone ativo','info');
+}
+
+/* ── Leave ── */
+function leave(){
+  stopShare();broadcast({type:'leave'});
+  if(myRole==='host')unregisterRoom(roomCode);
+  if(peer){peer.destroy();peer=null}
+  Object.keys(participants).forEach(id=>{removeVCell(id);removeMember(id);delete participants[id]});
+  Object.keys(dataConns).forEach(k=>delete dataConns[k]);
+  Object.keys(mediaCalls).forEach(k=>delete mediaCalls[k]);
+  $('video-grid').querySelectorAll('.vcell').forEach(c=>c.remove());
+  $('vc-users').innerHTML='';
+  $('grid-empty').classList.remove('hidden');
+  $('call-controls').style.display='none';
+  $('tb-copy').style.display='none';
+  $('ch-live-badge').classList.add('hidden');
+  $('cc-room-name').textContent='—';
+  $('tb-room-status').textContent='Nenhuma chamada ativa';
+  $('up-status').textContent='Disponível';
+  myId=null;myRole=null;roomCode=null;isSharing=false;isPrivate=false;roomPass='';
+  $('cc-share').classList.remove('sharing');
+  $('screen-join').classList.remove('hidden');
+  setJS('');
+}
+
+/* ── Background GIF ── */
+function loadBgFile(e){
+  const file=e.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const dataUrl=ev.target.result;
+    applyBg(dataUrl);
+    try{localStorage.setItem('ss_bg',dataUrl)}catch(ex){
+      // file too large for localStorage — just apply without saving
+      toast('Fundo aplicado (arquivo grande demais para salvar)','info');
+    }
+  };
+  reader.readAsDataURL(file);
+}
+function applyBg(dataUrl){
+  const img=$('join-bg-gif');
+  const overlay=$('join-bg-overlay');
+  const removeBtn=$('btn-remove-bg');
+  img.src=dataUrl;
+  img.classList.add('active');
+  overlay.style.display='block';
+  removeBtn.classList.add('visible');
+}
+function removeBg(){
+  const img=$('join-bg-gif');
+  const overlay=$('join-bg-overlay');
+  const removeBtn=$('btn-remove-bg');
+  img.src='';
+  img.classList.remove('active');
+  overlay.style.display='none';
+  removeBtn.classList.remove('visible');
+  localStorage.removeItem('ss_bg');
+}
+function initBg(){
+  try{
+    const saved=localStorage.getItem('ss_bg');
+    if(saved)applyBg(saved);
+  }catch(ex){}
+}
+
+window.addEventListener('DOMContentLoaded',()=>{
+  pruneRooms();
+  initBg();
+  initSplash();
+});
+
+/* ── Splash Screen ── */
+function initSplash(){
+  const tips=[
+    'Você pode compartilhar sua tela clicando no ícone de monitor na barra de controles.',
+    'Salas privadas são protegidas por senha — só entra quem você quiser.',
+    'Clique em "Ver Salas" para ver todas as salas públicas abertas agora.',
+    'O código da sala pode ser copiado e enviado para quem você quiser convidar.',
+    'Você pode escolher um GIF ou imagem como fundo da tela de início.',
+    'Clique em "Convidar" para copiar o código da sala rapidamente.',
+    'Salas são encerradas automaticamente quando o anfitrião sai.',
+    'Use o painel lateral direito para ver quem está na chamada.',
+    'Você pode entrar numa sala digitando o código no campo "Cole o código".',
+    'A conexão é direta entre os participantes — sem servidores intermediários.'
+  ];
+
+  let tipIndex = Math.floor(Math.random() * tips.length);
+  const tipEl   = $('splash-tip-text');
+  const barEl   = $('splash-bar');
+  const splash  = $('splash');
+
+  tipEl.textContent = tips[tipIndex];
+
+  const tipInterval = setInterval(() => {
+    tipIndex = (tipIndex + 1) % tips.length;
+    tipEl.style.animation = 'none';
+    void tipEl.offsetWidth;
+    tipEl.style.animation = '';
+    tipEl.textContent = tips[tipIndex];
+  }, 1800);
+
+  const steps = [10, 25, 45, 60, 78, 92, 100];
+  let stepI = 0;
+  const barInterval = setInterval(() => {
+    if (stepI < steps.length) { barEl.style.width = steps[stepI] + '%'; stepI++; }
+  }, 350);
+
+  setTimeout(() => {
+    clearInterval(tipInterval);
+    clearInterval(barInterval);
+    barEl.style.width = '100%';
+    setTimeout(() => {
+      splash.classList.add('fade-out');
+      setTimeout(() => {
+        splash.style.display = 'none';
+        // After splash: check if user has session
+        if(checkSession()){
+          applyUserToPanel();
+          $('inp-name').value = currentUser.name;
+          updateLogoutBtn();
+          // show join screen normally
+        } else {
+          showAuthScreen();
+        }
+      }, 500);
+    }, 300);
+  }, 2800);
+}
+window.addEventListener('beforeunload',()=>{if(myRole==='host'&&roomCode)unregisterRoom(roomCode)});
+</script>
+</body>
+</html>
